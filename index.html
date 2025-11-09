@@ -1,0 +1,492 @@
+<!-- index.html — KickPulse Demo (Signup/Login + Live Matches + Stats) -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>KickPulse — Demo (login/signup + live matches)</title>
+  <meta name="description" content="KickPulse demo: signup/login, live scores (ScoreBat widget), match stats and favorites.">
+  <style>
+    :root{
+      --bg:#071226; --card:#0b1220; --accent:#08a0ff; --muted:#95a6b3; --glass: rgba(255,255,255,0.03);
+      --success:#22c55e; --danger:#ff6b6b;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family:Inter,system-ui,Arial; background:linear-gradient(180deg,#041022 0%, #071226 100%);
+      color:#e9f6ff; -webkit-font-smoothing:antialiased; padding:24px;
+    }
+    .app{max-width:1100px;margin:0 auto;}
+    header{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+    .logo{width:56px;height:56px;border-radius:12px;background:linear-gradient(135deg,var(--accent),#64d3ff);display:flex;align-items:center;justify-content:center;font-weight:800;color:#01222b}
+    h1{margin:0;font-size:20px}
+    .lead{color:var(--muted);font-size:13px}
+    .layout{display:grid;grid-template-columns:1fr 340px;gap:18px}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); padding:14px;border-radius:12px;border:1px solid rgba(255,255,255,0.04)}
+    .controls{display:flex;gap:10px;align-items:center;margin-bottom:12px}
+    .btn{background:var(--accent);color:#01161a;border:0;padding:9px 12px;border-radius:10px;font-weight:700;cursor:pointer}
+    .ghost{background:transparent;border:1px dashed rgba(255,255,255,0.03);padding:8px 10px;border-radius:10px;color:var(--muted);cursor:pointer}
+    .small{font-size:13px;color:var(--muted)}
+    .search{display:flex;gap:8px;align-items:center}
+    input[type="text"], input[type="email"], input[type="password"]{background:transparent;border:1px solid rgba(255,255,255,0.05);padding:8px;border-radius:8px;color:inherit;width:100%}
+    .matches{display:flex;flex-direction:column;gap:8px}
+    .match{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:8px;background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.00));border:1px solid rgba(255,255,255,0.02)}
+    .teams{display:flex;gap:12px;align-items:center}
+    .team{min-width:110px}
+    .score{font-weight:800;font-size:18px}
+    .meta{color:var(--muted);font-size:12px}
+    nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+    .chip{padding:8px 10px;border-radius:999px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.03);cursor:pointer}
+    .center{display:flex;align-items:center;justify-content:center}
+    footer{margin-top:18px;color:var(--muted);font-size:13px;text-align:center}
+    /* auth modal */
+    .overlay{position:fixed;left:0;top:0;width:100%;height:100%;display:none;align-items:center;justify-content:center;background:rgba(1,6,10,0.6)}
+    .overlay.open{display:flex}
+    .panel{width:420px;max-width:94%;background:#071922;padding:18px;border-radius:12px;border:1px solid rgba(255,255,255,0.04)}
+    label{display:block;color:var(--muted);font-size:12px;margin-bottom:6px}
+    .muted{color:var(--muted)}
+    .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .stat{padding:10px;background:rgba(255,255,255,0.02);border-radius:8px}
+    .fav{cursor:pointer;color:var(--muted)}
+    .favorite{color:#ffd166}
+    @media (max-width:980px){ .layout{grid-template-columns:1fr} .logo{width:46px;height:46px} }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="logo">KP</div>
+      <div>
+        <h1>KickPulse</h1>
+        <div class="lead">Live scores, match stats, favorites & demo signup — instant and copy/pasteable.</div>
+      </div>
+      <div style="flex:1"></div>
+      <div id="userArea"></div>
+    </header>
+
+    <div class="layout">
+      <main>
+        <div class="card" style="margin-bottom:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <div style="font-weight:800">Live Matches</div>
+              <div class="small">ScoreBat live widget below — click to show highlights & live events.</div>
+            </div>
+            <div>
+              <button class="ghost" id="openAuth">Login / Signup</button>
+              <button class="ghost" id="openFavs">My favorites</button>
+            </div>
+          </div>
+
+          <div style="height:12px"></div>
+
+          <!-- Quick controls -->
+          <div class="controls">
+            <div class="search" style="flex:1">
+              <input type="text" id="searchInput" placeholder="Search team or competition (e.g., 'Manchester', 'Premier')">
+              <button class="btn" id="searchBtn">Search</button>
+            </div>
+            <div class="small">Auto-refresh every 30s</div>
+          </div>
+
+          <!-- ScoreBat widget placeholder (instant livescore & highlights) -->
+          <div id="widgetWrap" style="border-radius:10px;overflow:hidden;background:#071322;padding:10px">
+            <div id="widgetIntro" class="center" style="padding:40px 0;">
+              <div>
+                <div style="font-weight:700;margin-bottom:6px">Show live scores & video highlights</div>
+                <div class="muted" style="margin-bottom:10px">No signup needed — click the button to load the widget (loads ScoreBat's free livescore & videos).</div>
+                <div class="center"><button class="btn" id="showWidget">Show widget</button></div>
+              </div>
+            </div>
+            <div id="scorebat" style="display:none"></div>
+          </div>
+        </div>
+
+        <!-- Matches list (mocked / demo mode) -->
+        <div class="card" id="matchesCard">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <div style="font-weight:800">Matches (demo list)</div>
+            <div class="small" id="lastUpdate">—</div>
+          </div>
+          <div class="matches" id="matchesList"></div>
+        </div>
+
+        <!-- Match detail modal -->
+        <div id="matchDetail" class="overlay">
+          <div class="panel">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+              <div style="font-weight:800" id="detailTitle">Match</div>
+              <div><button class="ghost" id="closeDetail">Close</button></div>
+            </div>
+
+            <div id="detailBody">
+              <!-- dynamic -->
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <aside>
+        <div class="card" style="margin-bottom:12px">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div style="font-weight:800">Quick Stats</div>
+            <div class="small">Demo stats</div>
+          </div>
+          <div style="height:8px"></div>
+          <div class="stat-grid">
+            <div class="stat" id="topScorers">
+              <div style="font-weight:700">Top scorers</div>
+              <div class="small" id="scorersList">—</div>
+            </div>
+            <div class="stat" id="standings">
+              <div style="font-weight:700">Standings (top 5)</div>
+              <div class="small" id="tableList">—</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div style="font-weight:800">Favorites</div>
+            <div class="small">tap heart to save</div>
+          </div>
+          <div style="height:8px"></div>
+          <div id="favList" class="small">No favorites yet</div>
+        </div>
+
+        <div class="card" style="margin-top:12px">
+          <div style="font-weight:700">Pro Mode (optional)</div>
+          <div class="small" style="margin-bottom:8px">Paste an API-Football / API-Sports key to enable live JSON data instead of mocks (advanced).</div>
+          <input id="proKey" placeholder="API-Football key (optional)" class="input" style="margin-bottom:8px">
+          <div style="display:flex;gap:8px">
+            <button class="btn" id="enablePro">Enable</button>
+            <button class="ghost" id="clearPro">Clear</button>
+          </div>
+          <div class="small" style="margin-top:8px">If you enable Pro mode and the key allows it, matches + real stats will show (may be blocked by CORS if the key/plan doesn't allow direct browser access).</div>
+        </div>
+      </aside>
+    </div>
+
+    <footer>
+      ScoreBat widget is used for live scores and highlights (free). This demo uses mocked stats for offline demo.  [oai_citation:2‡ScoreBat](https://www.scorebat.com/free-livescore-widget/?utm_source=chatgpt.com)
+    </footer>
+  </div>
+
+  <!-- AUTH modal -->
+  <div id="authModal" class="overlay">
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <div style="font-weight:800" id="authTitle">Login</div>
+        <div><button id="closeAuth" class="ghost">Close</button></div>
+      </div>
+
+      <div id="authForms">
+        <div id="loginForm">
+          <label>Email</label><input type="email" id="loginEmail" placeholder="you@example.com">
+          <label style="margin-top:8px">Password</label><input type="password" id="loginPassword" placeholder="password">
+          <div style="height:10px"></div>
+          <div style="display:flex;gap:8px">
+            <button class="btn" id="doLogin">Login</button>
+            <button class="ghost" id="gotoSignup">Create account</button>
+          </div>
+        </div>
+
+        <div id="signupForm" style="display:none">
+          <label>Full name</label><input id="signupName" placeholder="Your name">
+          <label style="margin-top:8px">Email</label><input id="signupEmail" placeholder="you@example.com">
+          <label style="margin-top:8px">Password</label><input id="signupPassword" type="password" placeholder="password">
+          <div style="height:10px"></div>
+          <div style="display:flex;gap:8px">
+            <button class="btn" id="doSignup">Create account</button>
+            <button class="ghost" id="gotoLogin">Back to login</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:8px" class="small">This demo stores user accounts locally in your browser's <code>localStorage</code>. For real apps use a backend and hashed passwords.</div>
+    </div>
+  </div>
+
+<script>
+/* ---------- Demo app logic ----------
+   - Local-only authentication (localStorage)
+   - ScoreBat widget for live scores (free)
+   - Mocked matches + stats for offline demo
+   - Favorites stored in localStorage
+   - Optional 'Pro mode' to paste API-Football key (client-side, experimental)
+-------------------------------------*/
+
+const demoMatches = [
+  { id:1, home:"Manchester City", away:"Liverpool", homeScore:1, awayScore:1, status:"2H", minute:"62'", competition:"Premier League" },
+  { id:2, home:"Arsenal", away:"Chelsea", homeScore:0, awayScore:0, status:"HT", minute:"45'", competition:"Premier League" },
+  { id:3, home:"Manchester United", away:"Newcastle", homeScore:2, awayScore:1, status:"2H", minute:"78'", competition:"Premier League" },
+  { id:4, home:"Tottenham", away:"Aston Villa", homeScore:0, awayScore:0, status:"Scheduled", minute:"-" , competition:"Premier League" }
+];
+
+const demoScorers = [
+  {player:"Erling Haaland", team:"Manchester City", goals:12},
+  {player:"Harry Kane", team:"Bayern", goals:11},
+  {player:"Mohamed Salah", team:"Liverpool", goals:10},
+  {player:"Gabriel Jesus", team:"Arsenal", goals:9}
+];
+
+const demoTable = [
+  {pos:1, team:"Manchester City", pts:38},
+  {pos:2, team:"Arsenal", pts:34},
+  {pos:3, team:"Liverpool", pts:31},
+  {pos:4, team:"Chelsea", pts:29},
+  {pos:5, team:"Tottenham", pts:27}
+];
+
+// Utility
+function $(id){return document.getElementById(id)}
+function timeNow(){ return new Date().toLocaleTimeString(); }
+function saveJSON(key,obj){ localStorage.setItem(key, JSON.stringify(obj)); }
+function loadJSON(key,def){ const v = localStorage.getItem(key); return v ? JSON.parse(v) : def; }
+
+// ---------- auth / user ----------
+let currentUser = loadJSON('kp_current_user', null);
+const users = loadJSON('kp_users', []); // store as [{name,email,password}]
+function renderUserArea(){
+  const ua = $('userArea');
+  ua.innerHTML = '';
+  if (!currentUser) {
+    const btn = document.createElement('button'); btn.className='btn'; btn.textContent='Login / Signup'; btn.onclick = ()=> openAuth();
+    ua.appendChild(btn);
+  } else {
+    const div = document.createElement('div'); div.style.display='flex'; div.style.gap='8px'; div.style.alignItems='center';
+    const who = document.createElement('div'); who.className='small'; who.textContent = currentUser.name;
+    const out = document.createElement('button'); out.className='ghost'; out.textContent='Logout'; out.onclick = ()=> { currentUser=null; saveJSON('kp_current_user', null); renderUserArea(); }
+    div.appendChild(who); div.appendChild(out);
+    ua.appendChild(div);
+  }
+}
+
+// Auth modal
+function openAuth(){ $('authModal').classList.add('open'); }
+function closeAuth(){ $('authModal').classList.remove('open'); }
+$('openAuth').addEventListener('click', openAuth);
+$('closeAuth').addEventListener('click', closeAuth);
+$('openFavs').addEventListener('click', ()=> { alert('Open favorites panel on right — demo lists below.'); });
+
+// Switch forms
+$('gotoSignup').addEventListener('click', ()=> { $('loginForm').style.display='none'; $('signupForm').style.display='block'; $('authTitle').textContent='Create account'; });
+$('gotoLogin').addEventListener('click', ()=> { $('loginForm').style.display='block'; $('signupForm').style.display='none'; $('authTitle').textContent='Login'; });
+
+// Signup
+$('doSignup').addEventListener('click', ()=>{
+  const name = $('signupName').value.trim(); const email = $('signupEmail').value.trim().toLowerCase(); const pw = $('signupPassword').value;
+  if (!name||!email||!pw){ alert('Please complete all fields'); return;}
+  if (users.find(u=>u.email===email)){ alert('Account already exists'); return;}
+  users.push({name, email, password:pw});
+  saveJSON('kp_users', users);
+  currentUser = { name, email };
+  saveJSON('kp_current_user', currentUser);
+  alert('Account created — you are logged in.');
+  closeAuth(); renderUserArea();
+});
+
+// Login
+$('doLogin').addEventListener('click', ()=>{
+  const email = $('loginEmail').value.trim().toLowerCase(); const pw = $('loginPassword').value;
+  const found = users.find(u=>u.email===email && u.password===pw);
+  if (!found){ alert('Invalid credentials (demo).'); return; }
+  currentUser = { name: found.name, email: found.email };
+  saveJSON('kp_current_user', currentUser);
+  alert('Logged in.');
+  closeAuth(); renderUserArea();
+});
+
+// ---------- matches rendering ----------
+function renderMatches(list){
+  const wrap = $('matchesList'); wrap.innerHTML = '';
+  list.forEach(m=>{
+    const div = document.createElement('div'); div.className='match';
+    const left = document.createElement('div'); left.className='teams';
+    const home = document.createElement('div'); home.className='team'; home.innerHTML = `<div style="font-weight:700">${m.home}</div><div class="meta">${m.competition}</div>`;
+    const mid = document.createElement('div'); mid.style.textAlign='center'; mid.innerHTML = `<div class="score">${m.homeScore} : ${m.awayScore}</div><div class="meta">${m.status} ${m.minute || ''}</div>`;
+    const away = document.createElement('div'); away.className='team'; away.innerHTML = `<div style="font-weight:700">${m.away}</div>`;
+    left.appendChild(home); left.appendChild(away);
+    const right = document.createElement('div'); right.style.display='flex'; right.style.flexDirection='column'; right.style.alignItems='flex-end'; 
+    const fav = document.createElement('div'); fav.className='fav small'; fav.innerHTML = '♡'; fav.title='Favorite both teams';
+    fav.onclick = ()=> toggleFavorite(m.home, m.away, fav);
+    right.appendChild(fav);
+    const view = document.createElement('button'); view.className='ghost'; view.textContent='View'; view.style.marginTop='6px';
+    view.onclick = ()=> openMatchDetail(m);
+    right.appendChild(view);
+    div.appendChild(left); div.appendChild(mid); div.appendChild(right);
+    wrap.appendChild(div);
+    // set heart state
+    const favs = loadJSON('kp_favs', []);
+    if (favs.includes(m.home) || favs.includes(m.away)) fav.innerHTML='♥', fav.classList.add('favorite');
+  });
+  $('lastUpdate').textContent = timeNow();
+}
+function toggleFavorite(home, away, el){
+  const favs = loadJSON('kp_favs', []);
+  [home,away].forEach(team=>{
+    if (!favs.includes(team)) favs.push(team);
+  });
+  saveJSON('kp_favs', favs);
+  el.innerHTML='♥'; el.classList.add('favorite');
+  renderFavs();
+}
+
+// render favorites on side
+function renderFavs(){
+  const favs = loadJSON('kp_favs', []);
+  $('favList').innerHTML = favs.length ? favs.map(t=>`<div style="padding:6px 0">${t}</div>`).join('') : 'No favorites yet';
+}
+
+// match detail
+function openMatchDetail(m){
+  $('detailTitle').textContent = `${m.home} vs ${m.away}`;
+  const body = $('detailBody');
+  body.innerHTML = `
+    <div style="display:flex;gap:12px;align-items:center;margin-bottom:8px">
+      <div style="font-weight:800">${m.home} <span class="meta">${m.homeScore}</span></div>
+      <div style="font-weight:700"> — </div>
+      <div style="font-weight:800">${m.away} <span class="meta">${m.awayScore}</span></div>
+    </div>
+    <div class="small meta" style="margin-bottom:8px">${m.competition} • ${m.status} ${m.minute || ''}</div>
+    <div style="display:flex;gap:10px;margin-bottom:10px">
+      <div style="flex:1">
+        <div style="font-weight:700;margin-bottom:6px">Match stats</div>
+        <div class="stat-grid">
+          <div class="stat"><div style="font-weight:700">Shots</div><div class="small">Home: ${rand(3,12)} — Away: ${rand(1,10)}</div></div>
+          <div class="stat"><div style="font-weight:700">Possession</div><div class="small">Home: ${rand(40,65)}% — Away: ${100 - rand(40,65)}%</div></div>
+          <div class="stat"><div style="font-weight:700">Corners</div><div class="small">Home: ${rand(0,8)} — Away: ${rand(0,6)}</div></div>
+          <div class="stat"><div style="font-weight:700">Yellow cards</div><div class="small">${rand(0,4)}</div></div>
+        </div>
+      </div>
+      <div style="width:240px">
+        <div style="font-weight:700;margin-bottom:6px">Event timeline</div>
+        <div class="small" id="timeline">Loading timeline...</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px"><button class="btn" id="closeDetailBtn">Close</button><button class="ghost" id="shareBtn">Share</button></div>
+  `;
+  $('closeDetailBtn').addEventListener('click', ()=> $('matchDetail').classList.remove('open'));
+  $('shareBtn').addEventListener('click', ()=> {
+    alert('Share link (demo): ' + window.location.href + '#match=' + encodeURIComponent(m.home + ' vs ' + m.away));
+  });
+  // timeline simulation
+  const tEl = $('timeline');
+  const events = generateTimeline(m);
+  tEl.innerHTML = events.map(ev=>`<div style="padding:6px 0">${ev.time} - <strong>${ev.event}</strong></div>`).join('');
+  $('matchDetail').classList.add('open');
+}
+$('closeDetail').addEventListener('click', ()=> $('matchDetail').classList.remove('open'));
+
+function rand(a,b){ return Math.floor(Math.random()*(b-a+1))+a; }
+function generateTimeline(m){
+  const ev = [];
+  const min = m.minute && m.minute !== '-' ? parseInt(m.minute.replace("'", "")) : 0;
+  const times = [10,23,31,44,50,62,70,77,85];
+  times.forEach(t=>{
+    if (t <= min+5) {
+      const r = rand(1,6);
+      if (r <= 2) ev.push({time: t+"'", event: `${m.home} shot on target`});
+      else if (r === 3) ev.push({time: t+"'", event: `Yellow card — ${m.away}`});
+      else if (r === 4) ev.push({time: t+"'", event: `Goal — ${m.home}`});
+      else if (r === 5) ev.push({time: t+"'", event: `Substitution — ${m.away}`});
+      else ev.push({time: t+"'", event: `Corner — ${m.home}`});
+    }
+  });
+  if (ev.length===0) ev.push({time: min?min+"'":"0'", event:"No major events yet"});
+  return ev;
+}
+
+// ---------- mock stats rendering ----------
+function renderScorers(){
+  $('scorersList').innerHTML = demoScorers.map(s=>`${s.player} (${s.team}) — ${s.goals}`).join('<br/>');
+}
+function renderTable(){
+  $('tableList').innerHTML = demoTable.map(r=>`${r.pos}. ${r.team} — ${r.pts} pts`).join('<br/>');
+}
+
+// ---------- ScoreBat widget (free) ----------
+$('showWidget').addEventListener('click', ()=>{
+  $('widgetIntro').style.display='none';
+  $('scorebat').style.display='block';
+  if (!document.getElementById('scorebat-script')) {
+    const s = document.createElement('script'); s.id='scorebat-script';
+    s.src='https://www.scorebat.com/embed/v3/js/scorebat-embed.js';
+    s.onload = ()=> {
+      try { if (window.ScoreBat) window.ScoreBat.init({ target: '#scorebat' }); } catch(e) { console.error(e); }
+    };
+    document.body.appendChild(s);
+  } else { if (window.ScoreBat) window.ScoreBat.init({ target: '#scorebat' }); }
+});
+
+// ---------- Search (client-side demo) ----------
+$('searchBtn').addEventListener('click', ()=>{
+  const q = $('searchInput').value.trim().toLowerCase();
+  if (!q) { renderMatches(demoMatches); return; }
+  const res = demoMatches.filter(m=> m.home.toLowerCase().includes(q) || m.away.toLowerCase().includes(q) || m.competition.toLowerCase().includes(q));
+  if (res.length===0) alert('No demo matches found — try part of a team name like "man" or "liver"');
+  renderMatches(res);
+});
+
+// ---------- Pro mode (optional, client-side) ----------
+$('enablePro').addEventListener('click', async ()=>{
+  const key = $('proKey').value.trim();
+  if (!key) return alert('Paste an API-Football key here to try Pro mode (optional).');
+  localStorage.setItem('kp_pro_key', key);
+  alert('Pro key saved (client-side). Trying to fetch upcoming live fixtures via API-Football endpoint (may be blocked by CORS or key permissions).');
+  // attempt small fetch (best-effort demo)
+  try {
+    // season calc
+    const d=new Date(); const y=d.getUTCFullYear(); const m=d.getUTCMonth()+1; const season=(m>=7)?y:(y-1);
+    const url = `https://v3.football.api-sports.io/fixtures?league=39&season=${season}&status=LIVE`;
+    const res = await fetch(url, { headers: { 'x-apisports-key': key } });
+    if (!res.ok) { const t = await res.text(); throw new Error('API error: '+res.status+' '+t); }
+    const json = await res.json();
+    const matches = (json.response||[]).map(it=>({
+      id: it.fixture && it.fixture.id,
+      home: it.teams.home.name, away: it.teams.away.name,
+      homeScore: it.goals.home==null?'-':it.goals.home, awayScore: it.goals.away==null?'-':it.goals.away,
+      status: (it.fixture && it.fixture.status && it.fixture.status.long) || 'Live',
+      minute: (it.fixture && it.fixture.status && it.fixture.status.elapsed) ? (it.fixture.status.elapsed + "'") : '',
+      competition: it.league && it.league.name
+    }));
+    if (matches.length===0) alert('No live matches returned by API — maybe there are none right now or key plan has limits.');
+    renderMatches(matches);
+  } catch (err) {
+    console.error(err);
+    alert('Pro fetch failed (CORS or invalid key). ScoreBat widget remains recommended for instant live coverage.');
+  }
+});
+$('clearPro').addEventListener('click', ()=> { localStorage.removeItem('kp_pro_key'); $('proKey').value=''; alert('Pro key cleared.'); });
+
+// ---------- favorites render on load ----------
+renderFavs();
+renderScorers();
+renderTable();
+renderMatches(demoMatches);
+renderUserArea();
+
+// auto-refresh demo matches: simulate score changes
+setInterval(()=>{
+  // small random updates to demo matches to feel "live"
+  demoMatches.forEach(m=>{
+    if (m.status!=='Scheduled' && Math.random() < 0.12) {
+      const side = Math.random()<0.5 ? 'home' : 'away';
+      if (side==='home') m.homeScore = m.homeScore + 1;
+      else m.awayScore = m.awayScore + 1;
+      m.minute = ( (m.minute && m.minute !== '-') ? (parseInt(m.minute.replace("'", "")) + rand(1,4)) : 1) + "'";
+    }
+  });
+  renderMatches(demoMatches);
+}, 15000);
+
+// init quick keyboard: 'W' loads widget; 'L' opens login
+window.addEventListener('keydown', (e)=> {
+  if (e.key.toLowerCase()==='w') $('showWidget').click();
+  if (e.key.toLowerCase()==='l') openAuth();
+});
+
+</script>
+</body>
+</html>
